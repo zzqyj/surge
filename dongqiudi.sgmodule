@@ -1,8 +1,0 @@
-#!name=懂球帝
-#!desc=local
-
-[Map Local]
-^https:\/\/ap\.dongdianqiu\.com\/plat\/v4 data-type=text data="{}" status-code=200
-
-[MITM]
-hostname = %APPEND% ap.dongdianqiu.com
