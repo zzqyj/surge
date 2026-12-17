@@ -1,0 +1,9 @@
+#!name=WARP Monitor
+#!desc=Cloudflare WARP 状态监测面板
+#!system=ios
+
+[Script]
+WARP-Monitor = type=generic,timeout=12,script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/warp-panel.js
+
+[Panel]
+WARP状态 = script-name=WARP-Monitor,title="Cloudflare WARP",content="等待检测...",style=info,update-interval=300
