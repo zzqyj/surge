@@ -1,5 +1,5 @@
 #!name=咪咕视频去开屏广告
-#!desc=去除咪咕视频 iOS App 的开屏广告：拦截广告调度与广告位投放请求（开屏/贴片广告都走这两个接口），并拦截广告 SDK 与埋点域名。无需 MITM，装上就能用。参考 your98k/Rule-Hub 的 MiguVideo.stoverride v2.0.1（2026-12-06）。
+#!desc=去除咪咕视频 iOS App 的开屏广告：拦截广告调度与广告位投放请求（开屏/贴片广告都走这两个接口），并拦截广告 SDK 与埋点域名。需要 MITM（拦截规则按请求路径匹配，HTTPS 必须解密后才能看到路径），请安装并信任 Surge 的 MITM 证书。参考 your98k/Rule-Hub 的 MiguVideo.stoverride v2.0.1（2026-12-06）。
 
 [Rule]
 # 广告 SDK 与埋点域名直接拦截
@@ -11,3 +11,6 @@ DOMAIN, mon.zijieapi.com, REJECT
 [Rewrite]
 # 拦截广告调度请求：开屏与贴片广告的投放接口，返回空响应，App 便不显示广告
 ^https?://.*\.miguvideo\.com/(request/sdk|deliver/site/batchMatch/mergeSpot/miguvideo) url reject-200
+
+[MITM]
+hostname = %APPEND% *.miguvideo.com, miguvideo.com
