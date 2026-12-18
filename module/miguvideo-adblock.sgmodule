@@ -1,9 +1,8 @@
 #!name=咪咕视频去开屏广告
-#!desc=去除咪咕视频 iOS App 的开屏广告。实测开屏广告来自 ggx 广告服务器（request/sdk10 接口，30 秒 deeplink 广告），用域名规则直接拦截，不依赖 MITM；开屏请求改返回空 JSON，让 App 以为无广告可投，直接跳过倒计时（需 MITM 生效）。参考 your98k/Rule-Hub 的 MiguVideo.stoverride v2.0.1（2026-12-06）与实测抓包（2026-12-19）。
+#!desc=去除咪咕视频 iOS App 的开屏广告：开屏广告请求改写成服务器自己的“无广告”响应，让 App 直接跳过开屏倒计时。需 MITM 生效（Surge 证书须安装并信任）。参考 your98k/Rule-Hub 的 MiguVideo.stoverride v2.0.1（2026-12-06）与实测抓包（2026-12-19）。
 
 [Rule]
-# 广告服务器整家拦截（ggx03/ggx07/ggx10…、ggic03/ggic10…），域名级拦截无需 MITM
-DOMAIN-KEYWORD, ggx, REJECT
+# 广告素材服务器整家拦截（ggic03/ggic10…），域名级拦截无需 MITM
 DOMAIN-KEYWORD, ggic, REJECT
 # 广告 SDK 与埋点域名
 DOMAIN, ggx.cmvideo.cn, REJECT
@@ -14,9 +13,11 @@ DOMAIN, mon.zijieapi.com, REJECT
 DOMAIN, sdc3.10086.cn, REJECT
 
 [Rewrite]
-# 开屏广告请求：返回空 JSON，让广告 SDK 认为无广告可投，直接跳过 5 秒倒计时（需 MITM 生效；若 MITM 未生效，域名规则仍会拦截）
-^https?://ggx\d+\.miguvideo\.com/request/sdk url reject-dict
-# 其他广告调度与广告位请求：返回空响应，App 便不显示广告
+# 开屏广告请求：用脚本把结果改写成“无广告”，App 直接跳过开屏（需 MITM 生效）
+^https?://ggx\d+\.miguvideo\.com/request/sdk script-response-body https://raw.githubusercontent.com/zzqyj/surge/master/JS/miguvideo-splash.js
+# ggx 广告服务器的其他请求：返回空响应
+^https?://ggx\d+\.miguvideo\.com/ url reject-200
+# 其他广告调度与广告位请求：返回空响应
 ^https?://.*\.miguvideo\.com/(request/sdk|deliver/site/batchMatch/mergeSpot/miguvideo) url reject-200
 # 拦截广告素材服务器的广告请求
 ^https?://ggic\d+\.miguvideo\.com/ad/ url reject-200
