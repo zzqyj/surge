@@ -4,8 +4,8 @@
 [Script]
 # 每天 00:05 自动登录领魔粒
 魔搭每日登录 = type=cron, cronexp=5 0 * * *, wake-system=1, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js, timeout=30
-# 打开魔搭网页时自动保存登录 Cookie
-魔搭登录态抓取 = type=http-request, pattern=^https://modelscope\.cn/, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js, requires-body=0, timeout=10
+# 打开魔搭网页时自动保存登录凭据
+魔搭登录态抓取 = type=http-request, pattern=^https://(www\.)?modelscope\.cn/, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js, requires-body=0, timeout=10
 
 [MITM]
-hostname = %APPEND% modelscope.cn
+hostname = %APPEND% modelscope.cn, www.modelscope.cn

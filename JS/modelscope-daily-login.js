@@ -7,6 +7,7 @@
 // 注意：网页登录态会过期，Cookie 失效后脚本会通知，重新打开一次魔搭网页即可续上。
 
 const CK_KEY = "modelscope_cookie";
+const AT_KEY = "modelscope_auth_token";
 
 function notify(title, subtitle, body) {
   $notification.post(title, subtitle || "", body || "");
@@ -14,16 +15,19 @@ function notify(title, subtitle, body) {
 
 (function main() {
   const cookie = $persistentStore.read(CK_KEY);
-  if (!cookie) {
-    notify("魔搭每日登录失败", "", "没有保存的登录 Cookie，请先在 Safari 里打开一次 modelscope.cn（已登录状态），让抓 Cookie 的脚本保存一次。");
+  const authToken = $persistentStore.read(AT_KEY);
+  if (!cookie && !authToken) {
+    notify("魔搭每日登录失败", "", "没有保存的登录凭据，请先在 Safari 里打开一次 modelscope.cn（已登录状态），让抓登录态的脚本保存一次。");
     return $done();
   }
+  const headers = {
+    "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
+  };
+  if (cookie) headers["Cookie"] = cookie;
+  if (authToken) headers["Authorization"] = "Bearer " + authToken;
   $httpClient.get({
-    url: "https://modelscope.cn/",
-    headers: {
-      "Cookie": cookie,
-      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1"
-    },
+    url: "https://www.modelscope.cn/",
+    headers: headers,
     timeout: 25
   }, function (error, response, data) {
     if (error) {
