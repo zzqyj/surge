@@ -27,7 +27,7 @@ const AT_KEY = "modelscope_auth_token";
   }
 
   if (saved) {
-    $notification.post("魔搭登录态已保存", "", "每日领魔粒的脚本可以用这个登录态自动访问了。");
+    $notification.post("魔搭登录态已保存", "", "");
   }
   $done();
 })();

@@ -50,7 +50,7 @@ function getBalance(cb) {
   const cookie = $persistentStore.read(CK_KEY);
   const at = $persistentStore.read(AT_KEY);
   if (!cookie && !at) {
-    notify("魔搭每日登录失败", "", "没有保存的登录凭据，请先在 Safari 里打开一次 modelscope.cn（已登录状态），让抓登录态的脚本保存一次。");
+    notify("魔搭签到失败", "没有登录凭据", "请打开一次魔搭网页");
     return $done();
   }
 
@@ -58,12 +58,12 @@ function getBalance(cb) {
     // 模拟当日登录：访问一次魔搭首页
     $httpClient.get({ url: "https://www.modelscope.cn/", headers: headers(), timeout: 25 }, function (error, response) {
       if (error) {
-        notify("魔搭每日登录失败", "", "访问请求失败：" + error + (before != null ? "，当前剩余魔粒 " + before : ""));
+        notify("魔搭签到失败", "访问失败", before != null ? "剩余魔粒 " + before : "");
         return $done();
       }
       const status = response && response.status;
       if (status === 401 || status === 403) {
-        notify("魔搭每日登录失败", "", "登录态已过期（HTTP " + status + "），请在 Safari 里重新打开一次 modelscope.cn 登录后，抓登录态的脚本会自动更新。");
+        notify("魔搭签到失败", "登录态已过期", "请重新打开魔搭网页");
         return $done();
       }
       // 再查一次余额，用差值判断奖励到没到账
@@ -71,14 +71,14 @@ function getBalance(cb) {
         if (before != null && after != null) {
           const diff = Math.round((after - before) * 100) / 100;
           if (diff > 0) {
-            notify("魔搭每日登录成功", "今日已领 +" + diff + " 魔粒", "剩余魔粒 " + after + "（登录前 " + before + "）");
+            notify("魔搭签到成功", "+" + diff + " 魔粒", "剩余魔粒 " + after);
           } else {
-            notify("魔搭每日登录已执行", "余额没变，今日奖励可能已领过", "剩余魔粒 " + after + "；若今天还没领过，说明这次访问没被算作登录");
+            notify("魔搭签到", "余额没变", "剩余魔粒 " + after);
           }
         } else if (after != null) {
-          notify("魔搭每日登录已执行", "访问成功（HTTP " + status + "）", "剩余魔粒 " + after + "，是否到账请对照昨天余额");
+          notify("魔搭签到", "", "剩余魔粒 " + after);
         } else {
-          notify("魔搭每日登录已执行", "访问成功（HTTP " + status + "）", "余额接口没读到，是否到账请到“我的魔粒”页核对");
+          notify("魔搭签到", "", "余额未读到");
         }
         $done();
       });
