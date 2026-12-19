@@ -46,7 +46,7 @@ $httpClient.get({
     $done({
         title: isWarp ? "WARP Team 运行正常" : "WARP Team 未生效",
         content:
-            "连接状态：" + (isWarp ? "正常 ✓" : "未启用 ✗") + "\n" +
+            "连接状态：" + (isWarp ? "正常" : "未启用") + "\n" +
             "WARP 模式：" + warp + "\n" +
             "出口 IP：" + ip + "\n" +
             "出口国家：" + country + "\n" +
