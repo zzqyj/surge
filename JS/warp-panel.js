@@ -1,11 +1,12 @@
 // 一个脚本同时给 WARP 和 WARP Team 两个面板用。
-// 在模块里用 argument 传入要检测的策略名：
-//   WARP 面板：argument=Cloudflare WARP
-//   WARP Team 面板：argument=WARP-Team
-// 不传 argument 时默认检测 Cloudflare WARP。
+// 在模块里用 argument 传入类型：
+//   WARP 面板：argument=warp
+//   WARP Team 面板：argument=team
+// 不传 argument 时默认检测普通 WARP。
 
-const POLICY = (typeof $argument === "string" && $argument) ? $argument : "Cloudflare WARP";
-const DISPLAY = POLICY === "WARP-Team" ? "WARP Team" : (POLICY === "Cloudflare WARP" ? "WARP" : POLICY);
+const KIND = (typeof $argument === "string" && $argument) ? $argument : "warp";
+const POLICY = KIND === "team" ? "WARP-Team" : "Cloudflare WARP";
+const DISPLAY = KIND === "team" ? "WARP Team" : "WARP";
 const API = "https://www.cloudflare.com/cdn-cgi/trace";
 
 const start = Date.now();
