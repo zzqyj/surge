@@ -75,8 +75,7 @@ Promise.all([fetchTrace(TRACE_V4), fetchTrace(TRACE_V6)]).then(function(results)
             "出口 IPv6：" + ip6 + "\n" +
             "出口国家：" + country + "\n" +
             "Cloudflare 节点：" + colo + "\n" +
-            "网络延迟：" + latency + " ms\n" +
-            "检测接口：Cloudflare",
+            "网络延迟：" + latency + " ms",
         style: isWarp ? "good" : "alert"
     });
 });
