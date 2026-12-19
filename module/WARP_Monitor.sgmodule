@@ -3,8 +3,8 @@
 #!system=ios
 
 [Script]
-WARP-Monitor = type=generic,timeout=12,script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/warp-panel.js,argument=Cloudflare WARP
-WARP-Team-Monitor = type=generic,timeout=12,script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/warp-panel.js,argument=WARP-Team
+WARP-Monitor = type=generic,timeout=12,script-path=https://cdn.jsdelivr.net/gh/zzqyj/surge@c2e15cd78ed61033fb16d3ab8a76ef5a4ffeeedf/JS/warp-panel.js,argument=warp
+WARP-Team-Monitor = type=generic,timeout=12,script-path=https://cdn.jsdelivr.net/gh/zzqyj/surge@c2e15cd78ed61033fb16d3ab8a76ef5a4ffeeedf/JS/warp-panel.js,argument=team
 
 [Panel]
 WARP状态 = script-name=WARP-Monitor,title="Cloudflare WARP",content="等待检测...",style=info,update-interval=300
