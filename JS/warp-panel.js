@@ -3,28 +3,6 @@ const API = "https://www.cloudflare.com/cdn-cgi/trace";
 
 const start = Date.now();
 
-function flagEmoji(code) {
-    if (!code || code.length !== 2) return "";
-    code = code.toUpperCase();
-    return String.fromCodePoint(127397 + code.charCodeAt(0), 127397 + code.charCodeAt(1)) + " ";
-}
-
-function latencyBar(ms) {
-    if (ms < 50) return "█████ 极快";
-    if (ms < 100) return "████○ 良好";
-    if (ms < 200) return "███○○ 一般";
-    if (ms < 500) return "██○○○ 较慢";
-    return "█○○○○ 很慢";
-}
-
-function warpLabel(w) {
-    w = (w || "").toLowerCase();
-    if (w === "plus") return "WARP+";
-    if (w === "on") return "WARP";
-    if (w === "off") return "未启用";
-    return w || "未知";
-}
-
 $httpClient.get({
     url: API,
     policy: WARP_POLICY,
@@ -35,7 +13,7 @@ $httpClient.get({
 
     if (error || !response || response.status !== 200 || !data) {
         $done({
-            title: "🔴 WARP 连接异常",
+            title: "WARP 连接异常",
             content:
                 "状态：检测失败\n" +
                 "策略：" + WARP_POLICY + "\n" +
@@ -66,12 +44,15 @@ $httpClient.get({
         warp.toLowerCase() !== "unknown";
 
     $done({
-        title: isWarp ? "🟢 WARP 运行正常" : "🟡 WARP 未生效",
+        title: isWarp ? "WARP 运行正常" : "WARP 未生效",
         content:
+            "连接状态：" + (isWarp ? "正常 ✓" : "未启用 ✗") + "\n" +
+            "WARP 模式：" + warp + "\n" +
             "出口 IP：" + ip + "\n" +
-            "出口位置：" + flagEmoji(country) + country + " · " + colo + "\n" +
-            "WARP 模式：" + warpLabel(warp) + "\n" +
-            "网络延迟：" + latency + " ms  " + latencyBar(latency),
+            "出口国家：" + country + "\n" +
+            "Cloudflare 节点：" + colo + "\n" +
+            "网络延迟：" + latency + " ms\n" +
+            "检测接口：Cloudflare",
         style: isWarp ? "good" : "alert"
     });
 });
