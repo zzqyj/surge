@@ -1,0 +1,9 @@
+#!name=千问无水印
+#!desc=千问生图去水印：把接口返回的水印图地址替换为原图地址，网页显示和下载的都是无水印原图
+#!author=Muse
+
+[MITM]
+hostname = %APPEND% www.qianwen.com
+
+[Script]
+千问无水印 = type=http-response, pattern=^https://([a-z0-9-]+\.)*qianwen\.com/api/(v1/(session/msg/list|chat/snap|share/info|chat/cancel)|v2/chat), requires-body=true, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/qwen-no-watermark.js
