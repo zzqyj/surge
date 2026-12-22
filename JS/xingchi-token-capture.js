@@ -1,33 +1,33 @@
-// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.2
+// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.3
 // 改动：不再只盯登录接口，星驰的任何 API 响应/请求都会过一遍，
 // 只要里面出现 rt_ 开头的 refresh_token 或请求头里的 access_token，就存下来。
 // 适用场景：你本来就已经登录了星驰，登录接口不会再被调用，旧版就抓不到 token。
 // 需要对 xingchiapi.com 和 api.xingchiapi.com 开 MITM（模块/插件里已写好）。
 // v2.1 修复：Loon 下 $done() 不带 body 会丢响应体导致登录失败，必须显式 $done({body}) 把原 body 传回去。
 // v2.2 修复：存储改成三端兼容写法（$persistentStore 优先，$prefs 兜底），QX 下也能存住 token。
+// v2.3 修复：QX 通知用 $notify，不是 $notification.post。之前 QX 下抓到 token 也不弹通知，
+//   看起来像没抓到。平台判断用社区标准：isQX = typeof $task !== "undefined"。
 
 // ---- 三端兼容层 (Surge / Loon / QX) ----
+var isQX = typeof $task !== "undefined";
 var _store = {
   read: function (k) {
     try {
+      if (isQX) return $prefs.valueForKey(k);
       if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.read(k);
-    } catch (e) {}
-    try {
-      if (typeof $prefs !== "undefined" && $prefs) return $prefs.valueForKey(k);
     } catch (e) {}
     return null;
   },
   write: function (v, k) {
     try {
+      if (isQX) return $prefs.setValueForKey(v, k);
       if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.write(v, k);
-    } catch (e) {}
-    try {
-      if (typeof $prefs !== "undefined" && $prefs) return $prefs.setValueForKey(v, k);
     } catch (e) {}
   }
 };
 function _notify(title, subtitle, message) {
   try {
+    if (isQX && typeof $notify !== "undefined") { $notify(title, subtitle, message); return; }
     if (typeof $notification !== "undefined" && $notification) $notification.post(title, subtitle, message);
   } catch (e) {}
 }

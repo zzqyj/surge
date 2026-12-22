@@ -1,4 +1,4 @@
-// 魔搭 ModelScope 每日登录领魔粒 · Surge / Loon / QX 三端通用 v2（试验版）
+// 魔搭 ModelScope 每日登录领魔粒 · Surge / Loon / QX 三端通用 v3（试验版）
 // 每天 00:05 运行：先查一次魔粒余额，再用已保存的网页登录态访问一次 modelscope.cn
 // （模拟当日登录，触发 200 魔粒发放，已绑阿里云再加 50），最后再查一次余额，
 // 用两次余额的差值判断今天的奖励有没有到账，并在通知里显示剩余魔粒。
@@ -6,58 +6,67 @@
 // 登录态来源：modelscope-cookie-capture.js（打开魔搭网页时自动保存）。
 // 注意：是否到账取决于魔搭后端是否把这次带凭据的访问算作当日登录；
 // 若连续几天余额都没变，说明这条路行不通，只能每天自己打开一次网页。
-// v2 改动：存储、请求、通知全部改成三端兼容写法。
+//
+// v3 修复（对照三家官方文档 + QxScript 的 Env 写法）：
+// 1. Loon 的 $httpClient timeout 单位是毫秒，Surge 是秒。之前写 timeout:30，
+//    在 Loon 只有 0.03 秒，必超时。现在按平台换算：Surge 传 30（秒），Loon 传 30000（毫秒）。
+// 2. QX 通知用 $notify，不是 $notification.post。
+// 3. $httpClient.post/get 直接调，不用中间变量存（避免 this 丢失）。
 
 var CK_KEY = "modelscope_cookie";
 var AT_KEY = "modelscope_auth_token";
 var BAL_URL = "https://www.modelscope.cn/openapi/v1/magicubes/balance";
+var TIMEOUT_SEC = 30;
 
-// ---- 三端兼容层 (Surge / Loon / QX) ----
+// ---- 平台判断（QxScript / Sub-Store 社区标准写法） ----
+var isLoon = typeof $loon !== "undefined";
+var isQX = typeof $task !== "undefined";
+
+// ---- 存储：Surge/Loon 用 $persistentStore，QX 用 $prefs ----
 var _store = {
   read: function (k) {
     try {
+      if (isQX) return $prefs.valueForKey(k);
       if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.read(k);
-    } catch (e) {}
-    try {
-      if (typeof $prefs !== "undefined" && $prefs) return $prefs.valueForKey(k);
     } catch (e) {}
     return null;
   },
   write: function (v, k) {
     try {
+      if (isQX) return $prefs.setValueForKey(v, k);
       if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.write(v, k);
-    } catch (e) {}
-    try {
-      if (typeof $prefs !== "undefined" && $prefs) return $prefs.setValueForKey(v, k);
     } catch (e) {}
   }
 };
+
+// ---- 通知：Surge/Loon 用 $notification.post，QX 用 $notify ----
 function notify(title, subtitle, body) {
   try {
+    if (isQX && typeof $notify !== "undefined") { $notify(title, subtitle || "", body || ""); return; }
     if (typeof $notification !== "undefined" && $notification) $notification.post(title, subtitle || "", body || "");
   } catch (e) {}
 }
-// 优先 $httpClient（Surge / Loon / QX 均支持），QX 下若无 $httpClient 则用 $task.fetch
-function _http(method, url, headers, body, timeout, cb) {
-  if (typeof $httpClient !== "undefined" && $httpClient) {
-    var opt = { url: url, headers: headers || {}, timeout: timeout || 30 };
-    if (body) opt.body = body;
-    var fn = method === "POST" ? $httpClient.post : $httpClient.get;
-    fn(opt, function (error, response, data) {
-      if (error) return cb(error, null);
-      cb(null, { status: response && response.status, data: data });
-    });
-    return;
-  }
-  if (typeof $task !== "undefined" && $task && $task.fetch) {
-    $task.fetch({ url: url, method: method, headers: headers || {}, body: body }).then(function (resp) {
+
+// ---- HTTP：Surge/Loon 用 $httpClient（回调式），QX 用 $task.fetch（Promise） ----
+function _http(method, url, headers, body, cb) {
+  if (isQX) {
+    $task.fetch({ url: url, method: method, headers: headers || {}, body: body || undefined, timeout: TIMEOUT_SEC }).then(function (resp) {
       cb(null, { status: resp.statusCode, data: resp.body });
     }, function (err) {
       cb(err, null);
     });
     return;
   }
-  cb(new Error("no http client"), null);
+  // Surge / Loon：timeout 单位不同，必须换算（Surge 秒，Loon 毫秒）
+  var timeout = isLoon ? TIMEOUT_SEC * 1000 : TIMEOUT_SEC;
+  var opt = { url: url, headers: headers || {}, timeout: timeout };
+  if (body) opt.body = body;
+  var done = function (error, response, data) {
+    if (error) return cb(error, null);
+    cb(null, { status: response && response.status, data: data });
+  };
+  if (method === "POST") { $httpClient.post(opt, done); }
+  else { $httpClient.get(opt, done); }
 }
 
 function headers() {
@@ -73,7 +82,7 @@ function headers() {
 }
 
 function getJson(url, cb) {
-  _http("GET", url, headers(), null, 25, function (error, res) {
+  _http("GET", url, headers(), null, function (error, res) {
     if (error) return cb(error, null);
     var j = null;
     try {
@@ -105,7 +114,7 @@ function getBalance(cb) {
 
   getBalance(function (before) {
     // 模拟当日登录：访问一次魔搭首页
-    _http("GET", "https://www.modelscope.cn/", headers(), null, 25, function (error, res) {
+    _http("GET", "https://www.modelscope.cn/", headers(), null, function (error, res) {
       if (error) {
         notify("魔搭签到失败", "访问失败", before != null ? "剩余魔粒 " + before : "");
         return $done();

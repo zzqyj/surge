@@ -1,11 +1,17 @@
-// 星驰 API 每日签到 · Surge / Loon / QX 三端通用 v3.1
+// 星驰 API 每日签到 · Surge / Loon / QX 三端通用 v4
 // 每天 0:00 运行：先用 refresh_token 换 access_token，再查签到状态，未签就签到领 300 额度
 // 签到接口：GET/POST https://api.xingchiapi.com/api/v1/user/checkin
 // 注意：sk- 开头的模型 API Key 不能签到，必须用网页登录的 token。
 // token 来源：xingchi-token-capture.js 登录/打开仪表盘时自动保存；
 // 如果只有 access_token（没抓到 refresh_token），也先用它直接签到一次。
-// v3 改动：存储、请求、通知全部改成三端兼容写法；换 token 接口本身慢（约 17 秒），
-// 请求超时 60 秒、定时任务超时建议 120 秒。
+//
+// v4 修复（对照三家官方文档 + QxScript 的 Env 写法）：
+// 1. Loon 的 $httpClient timeout 单位是毫秒，Surge 是秒。之前写 timeout:120，
+//    在 Surge 是 120 秒，在 Loon 只有 0.12 秒，星驰换 token 要 17 秒所以必超时。
+//    现在按平台换算：Surge 传 120（秒），Loon 传 120000（毫秒）。
+// 2. QX 通知用 $notify，不是 $notification.post。之前 QX 下通知静默失败。
+// 3. 平台判断用社区标准：isLoon = typeof $loon !== "undefined"；
+//    isQX = typeof $task !== "undefined"；isSurge = 有 $httpClient 且不是 Loon。
 
 // ===== 首次设置：把从浏览器 localStorage 里取到的 refresh_token 填在这里（rt_ 开头） =====
 // 第一次运行成功后，脚本会自动把轮换后的新 token 存进去，之后就不用再填了。
@@ -15,55 +21,60 @@ var INITIAL_REFRESH_TOKEN = "";
 var RT_KEY = "xingchi_refresh_token";
 var AT_KEY = "xingchi_access_token";
 var API = "https://api.xingchiapi.com/api/v1";
+var TIMEOUT_SEC = 120; // 换 token 接口慢（约 17 秒），给足 120 秒
 
-// ---- 三端兼容层 (Surge / Loon / QX) ----
+// ---- 平台判断（QxScript / Sub-Store 社区标准写法） ----
+var isLoon = typeof $loon !== "undefined";
+var isQX = typeof $task !== "undefined";
+var isSurge = typeof $httpClient !== "undefined" && !isLoon;
+
+// ---- 存储：Surge/Loon 用 $persistentStore，QX 用 $prefs ----
 var _store = {
   read: function (k) {
     try {
+      if (isQX) return $prefs.valueForKey(k);
       if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.read(k);
-    } catch (e) {}
-    try {
-      if (typeof $prefs !== "undefined" && $prefs) return $prefs.valueForKey(k);
     } catch (e) {}
     return null;
   },
   write: function (v, k) {
     try {
+      if (isQX) return $prefs.setValueForKey(v, k);
       if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.write(v, k);
-    } catch (e) {}
-    try {
-      if (typeof $prefs !== "undefined" && $prefs) return $prefs.setValueForKey(v, k);
     } catch (e) {}
   }
 };
+
+// ---- 通知：Surge/Loon 用 $notification.post，QX 用 $notify ----
 function notify(title, subtitle, body) {
   try {
+    if (isQX && typeof $notify !== "undefined") { $notify(title, subtitle || "", body || ""); return; }
     if (typeof $notification !== "undefined" && $notification) $notification.post(title, subtitle || "", body || "");
   } catch (e) {}
 }
-// 优先 $httpClient（Surge / Loon / QX 均支持），QX 下若无 $httpClient 则用 $task.fetch
-// v3.1：直接调 $httpClient.post/get（不用中间变量，避免 this 丢失）；超时提到 120 秒。
-function _http(method, url, headers, body, timeout, cb) {
-  if (typeof $httpClient !== "undefined" && $httpClient) {
-    var opt = { url: url, headers: headers || {}, timeout: timeout || 120 };
-    if (body) opt.body = body;
-    var done = function (error, response, data) {
-      if (error) return cb(error, null);
-      cb(null, { status: response && response.status, data: data });
-    };
-    if (method === "POST") { $httpClient.post(opt, done); }
-    else { $httpClient.get(opt, done); }
-    return;
-  }
-  if (typeof $task !== "undefined" && $task && $task.fetch) {
-    $task.fetch({ url: url, method: method, headers: headers || {}, body: body }).then(function (resp) {
+
+// ---- HTTP：Surge/Loon 用 $httpClient（回调式），QX 用 $task.fetch（Promise） ----
+// 注意 timeout 单位：Surge 是秒，Loon 是毫秒。QX 的 $task.fetch 默认超时 10 秒，
+// 这里把 timeout 也传进去（QX 若支持则生效）。
+function _http(method, url, headers, body, cb) {
+  if (isQX) {
+    $task.fetch({ url: url, method: method, headers: headers || {}, body: body || undefined, timeout: TIMEOUT_SEC }).then(function (resp) {
       cb(null, { status: resp.statusCode, data: resp.body });
     }, function (err) {
       cb(err, null);
     });
     return;
   }
-  cb(new Error("no http client"), null);
+  // Surge / Loon：timeout 单位不同，必须换算
+  var timeout = isLoon ? TIMEOUT_SEC * 1000 : TIMEOUT_SEC;
+  var opt = { url: url, headers: headers || {}, timeout: timeout };
+  if (body) opt.body = body;
+  var done = function (error, response, data) {
+    if (error) return cb(error, null);
+    cb(null, { status: response && response.status, data: data });
+  };
+  if (method === "POST") { $httpClient.post(opt, done); }
+  else { $httpClient.get(opt, done); }
 }
 
 function http(method, path, token, body, cb) {
@@ -72,7 +83,7 @@ function http(method, path, token, body, cb) {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
   };
   if (token) headers["Authorization"] = "Bearer " + token;
-  _http(method, API + path, headers, body ? JSON.stringify(body) : null, 120, function (err, res) {
+  _http(method, API + path, headers, body ? JSON.stringify(body) : null, function (err, res) {
     if (err) return cb(err, null);
     var j = null;
     try {
@@ -126,11 +137,10 @@ function doCheckin(accessToken) {
   }
 
   // 1. 用 refresh_token 换 access_token（token 每次都会轮换，换到新的要存回去）
-  // v3.1：星驰换 token 接口慢且不稳，失败自动重试 3 次（每次间隔 3 秒）
+  // 星驰换 token 接口慢且不稳，失败自动重试 3 次（每次间隔 3 秒）
   var attempt = 0;
   function tryRefresh() {
     attempt++;
-    var t0 = Date.now();
     http("POST", "/auth/refresh", null, { refresh_token: rt }, function (err, j) {
       if (err) {
         if (attempt < 3) {
