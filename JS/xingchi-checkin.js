@@ -1,4 +1,4 @@
-// 星驰 API 每日签到 · Surge / Loon / QX 三端通用 v3
+// 星驰 API 每日签到 · Surge / Loon / QX 三端通用 v3.1
 // 每天 0:00 运行：先用 refresh_token 换 access_token，再查签到状态，未签就签到领 300 额度
 // 签到接口：GET/POST https://api.xingchiapi.com/api/v1/user/checkin
 // 注意：sk- 开头的模型 API Key 不能签到，必须用网页登录的 token。
@@ -42,15 +42,17 @@ function notify(title, subtitle, body) {
   } catch (e) {}
 }
 // 优先 $httpClient（Surge / Loon / QX 均支持），QX 下若无 $httpClient 则用 $task.fetch
+// v3.1：直接调 $httpClient.post/get（不用中间变量，避免 this 丢失）；超时提到 120 秒。
 function _http(method, url, headers, body, timeout, cb) {
   if (typeof $httpClient !== "undefined" && $httpClient) {
-    var opt = { url: url, headers: headers || {}, timeout: timeout || 60 };
+    var opt = { url: url, headers: headers || {}, timeout: timeout || 120 };
     if (body) opt.body = body;
-    var fn = method === "POST" ? $httpClient.post : $httpClient.get;
-    fn(opt, function (error, response, data) {
+    var done = function (error, response, data) {
       if (error) return cb(error, null);
       cb(null, { status: response && response.status, data: data });
-    });
+    };
+    if (method === "POST") { $httpClient.post(opt, done); }
+    else { $httpClient.get(opt, done); }
     return;
   }
   if (typeof $task !== "undefined" && $task && $task.fetch) {
@@ -70,7 +72,7 @@ function http(method, path, token, body, cb) {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
   };
   if (token) headers["Authorization"] = "Bearer " + token;
-  _http(method, API + path, headers, body ? JSON.stringify(body) : null, 60, function (err, res) {
+  _http(method, API + path, headers, body ? JSON.stringify(body) : null, 120, function (err, res) {
     if (err) return cb(err, null);
     var j = null;
     try {
@@ -124,14 +126,27 @@ function doCheckin(accessToken) {
   }
 
   // 1. 用 refresh_token 换 access_token（token 每次都会轮换，换到新的要存回去）
-  http("POST", "/auth/refresh", null, { refresh_token: rt }, function (err, j) {
-    if (err) return fail("换 token 请求失败：" + err);
-    var data = j && j.data;
-    if (!data || !data.access_token) {
-      return fail("换 token 失败，refresh_token 可能已过期，请重新登录星驰一次。返回：" + JSON.stringify(j).slice(0, 200));
-    }
-    if (data.refresh_token) _store.write(data.refresh_token, RT_KEY);
-    if (data.access_token) _store.write(data.access_token, AT_KEY);
-    doCheckin(data.access_token);
-  });
+  // v3.1：星驰换 token 接口慢且不稳，失败自动重试 3 次（每次间隔 3 秒）
+  var attempt = 0;
+  function tryRefresh() {
+    attempt++;
+    var t0 = Date.now();
+    http("POST", "/auth/refresh", null, { refresh_token: rt }, function (err, j) {
+      if (err) {
+        if (attempt < 3) {
+          setTimeout(tryRefresh, 3000);
+          return;
+        }
+        return fail("换 token 请求失败（已重试 3 次）：" + err);
+      }
+      var data = j && j.data;
+      if (!data || !data.access_token) {
+        return fail("换 token 失败，refresh_token 可能已过期，请重新登录星驰一次。返回：" + JSON.stringify(j).slice(0, 200));
+      }
+      if (data.refresh_token) _store.write(data.refresh_token, RT_KEY);
+      if (data.access_token) _store.write(data.access_token, AT_KEY);
+      doCheckin(data.access_token);
+    });
+  }
+  tryRefresh();
 })();
