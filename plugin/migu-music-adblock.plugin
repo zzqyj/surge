@@ -2,13 +2,6 @@
 #!desc=去除咪咕音乐 iOS App 的开屏广告与营销弹窗：关闭开屏广告总开关与启动弹窗，清空营销弹窗/广告位/策略弹窗，注入客户端去广告权益 no_ads，并拦截广告 SDK 与埋点域名。改编自 TomCatXue/MyCookieCenter 的 MiguMusic.plugin v1.0.1。
 #!system=ios
 
-[Rule]
-DOMAIN, ggx07.miguvideo.com, REJECT
-DOMAIN-SUFFIX, volces.com, REJECT
-DOMAIN, mon.zijieapi.com, REJECT
-DOMAIN, ggc.cmvideo.cn, REJECT
-DOMAIN, report.migufun.com, REJECT
-DOMAIN, betagame.migufun.com, REJECT
 
 [Script]
 http-response ^https://app\.(c|pd)\.nf\.migu\.cn/.*(no-open-advert|launch_ad_pop|marketing-popup|marketing/advertising|strategy/popup|member/api/rights/user/have) script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/migu-music-adblock.js, requires-body=true, timeout=10, tag=咪咕去开屏广告
