@@ -1,4 +1,4 @@
-// 魔搭 ModelScope 登录态抓取 · Surge / Loon / QX 三端通用 v2.4
+// 魔搭 ModelScope 登录态抓取 · Surge / Loon / QX 三端通用 v2.5
 // 在 Safari 里打开 modelscope.cn（已登录状态）时，自动把登录凭据保存下来，
 // 供 modelscope-daily-login.js 每天定时访问领魔粒使用。
 // 魔搭网页登录后，请求里一般带 Cookie；部分接口请求带 Authorization: Bearer 令牌，
@@ -9,6 +9,8 @@
 // v2.3 改动：第一次抓取成功弹一次通知，之后静默（用 notified 标记控制）。
 // v2.4 改动：标记改存时间戳，token 变化且距上次通知超过 24 小时才再弹。
 //   这样 token 失效后重新登录会再弹一次确认，平时频繁变化不刷屏。
+// v2.5 改动：失效重抓必须通知。改成按值判断：抓到的 token 跟上次通知过的不一样就弹。
+//   这样 token 失效后重新登录（新 token）一定会弹，同一个 token 重复抓不弹。
 // Surge 下光秃秃的 $done() 能透传，但 Loon / QX 下会丢请求头，导致抓不到还可能断请求。
 
 // ---- 三端兼容层 ----
@@ -38,7 +40,7 @@ function _notify(title, subtitle, message) {
 
 var CK_KEY = "modelscope_cookie";
 var AT_KEY = "modelscope_auth_token";
-var NOTIFIED_KEY = "modelscope_capture_notified";
+var NOTIFIED_KEY = "modelscope_capture_notified"; // 存的是上次通知过的 token 值
 
 (function main() {
   var headers = ($request && $request.headers) || {};
@@ -59,12 +61,12 @@ var NOTIFIED_KEY = "modelscope_capture_notified";
     }
   }
 
-  // v2.4：token 变化且距上次通知超过 24 小时才弹一次
+  // v2.5：抓到的 token 跟上次通知过的不一样就弹（失效重抓一定会弹）
   if (saved) {
-    var last = Number(_store.read(NOTIFIED_KEY) || 0);
-    if (!last || Date.now() - last > 24 * 3600 * 1000) {
+    var cur = _store.read(CK_KEY) || _store.read(AT_KEY) || "";
+    if (cur && _store.read(NOTIFIED_KEY) !== cur) {
       _notify("魔搭登录态已保存", "", "");
-      _store.write(String(Date.now()), NOTIFIED_KEY);
+      _store.write(cur, NOTIFIED_KEY);
     }
   }
   // 必须显式把原请求头传回去，否则 Loon / QX 会丢请求头
