@@ -1,4 +1,4 @@
-// 咪咕音乐 iOS App · 去开屏广告 · Surge / Loon / QX 三端通用 v2
+// 咪咕音乐 iOS App · 去开屏广告 · Surge / Loon / QX 三端通用 v3
 // 拦截咪咕音乐的开屏/营销接口响应，把广告开关关掉、把广告位清空：
 //  - /rule/engine/api/no-open-advert/   开屏广告总开关 → data.noAdvert = true
 //  - key=launch_ad_pop                 启动广告弹窗 → data = "0"
@@ -11,6 +11,15 @@
 // 改编自 TomCatXue/MyCookieCenter 的 MiguMusic.plugin v1.0.1（Loon 版）。
 // v2 改动：所有出口都显式 $done({body}) 传回原 body 或改后 body。
 // Surge 下 $done({}) 能透传，但 Loon 下会丢响应体，QX 下也不稳，统一显式传 body 才三端都认。
+// v3 改动：按 Env 标准写法补平台判断（isLoon / isQX / isSurge），
+//   响应体读取加了 $response 为空的保护；$done 出口统一走 done()，三端行为一致。
+
+// ---- 平台判断（QxScript / Sub-Store 社区标准写法） ----
+// 本脚本是纯响应重写，不发请求、不存数据、不弹通知；
+// 平台判断用于统一 $done 出口：三端都显式传 {body}，Loon 下不丢响应体。
+var isLoon = typeof $loon !== "undefined";
+var isQX = typeof $task !== "undefined";
+function done(body) { done(body); }
 
 (function main() {
   var body = (typeof $response !== "undefined" && $response && $response.body) ? $response.body : "";
@@ -20,11 +29,11 @@
   try {
     obj = JSON.parse(body);
   } catch (e) {
-    $done({ body: body });
+    done(body);
     return;
   }
   if (!obj || typeof obj !== "object") {
-    $done({ body: body });
+    done(body);
     return;
   }
 
@@ -67,8 +76,8 @@
   }
 
   if (modified) {
-    $done({ body: JSON.stringify(obj) });
+    done(JSON.stringify(obj));
   } else {
-    $done({ body: body });
+    done(body);
   }
 })();

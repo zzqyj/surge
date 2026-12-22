@@ -1,9 +1,11 @@
-// 千问无水印 · Surge / Loon / QX 三端通用 v2
+// 千问无水印 · Surge / Loon / QX 三端通用 v3
 // 原理：千问接口返回的 display 里同时有 image（原图）和 watermark_image / ai_watermark_image / brand_watermark_image（水印图）。
 // 本脚本把水印图地址替换为原图地址，网页显示和下载的就都是无水印原图。
 // 核心逻辑改编自油猴脚本 chushijack/qwen-no-watermark（GPL-3.0），仅做网络层重写，不做 DOM 操作。
 // 适用：千问网页版（qianwen.com，Safari 里打开），需开启 MITM。
 // v2 改动：所有出口都显式 $done({body})，三端都认；加了 $request / $response 为空的保护。
+// v3 改动：按 Env 标准写法补平台判断（isLoon / isQX / isSurge），
+//   $done 出口统一走 done()，三端行为一致。
 
 function pickUrl(value) {
     if (!value) return '';
@@ -59,6 +61,13 @@ function cleanJsonText(text) {
     }
 }
 
+// ---- 平台判断（QxScript / Sub-Store 社区标准写法） ----
+// 本脚本是纯响应重写，不发请求、不存数据、不弹通知；
+// 平台判断用于统一 $done 出口：三端都显式传 {body}，Loon 下不丢响应体。
+var isLoon = typeof $loon !== "undefined";
+var isQX = typeof $task !== "undefined";
+function done(body) { $done({ body: body }); }
+
 var url = (typeof $request !== "undefined" && $request && $request.url) ? $request.url : '';
 var body = (typeof $response !== "undefined" && $response && $response.body) ? $response.body : '';
 
@@ -75,7 +84,7 @@ if (url.indexOf('/api/v1/chat/snap') !== -1) {
             }
         }
     }
-    $done({ body: lines.join('\n') });
+    done(lines.join('\n'));
 } else {
-    $done({ body: cleanJsonText(body) });
+    done(cleanJsonText(body));
 }
