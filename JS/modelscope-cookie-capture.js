@@ -1,33 +1,62 @@
-// 魔搭 ModelScope 登录态抓取 · Surge 脚本
-// 在 Safari 里打开 modelscope.cn（已登录状态）时，自动把登录凭据保存到 Surge，
+// 魔搭 ModelScope 登录态抓取 · Surge / Loon / QX 三端通用 v2.0
+// 在 Safari 里打开 modelscope.cn（已登录状态）时，自动把登录凭据保存下来，
 // 供 modelscope-daily-login.js 每天定时访问领魔粒使用。
 // 魔搭网页登录后，请求里一般带 Cookie；部分接口请求带 Authorization: Bearer 令牌，
 // 两者都抓，哪个有存哪个。只保存凭据，不读取密码；凭据失效时重新打开一次网页即可自动更新。
+// v2.0 修复：请求头脚本必须显式 $done({headers}) 把原请求头传回去。
+// Surge 下光秃秃的 $done() 能透传，但 Loon / QX 下会丢请求头，导致抓不到还可能断请求。
 
-const CK_KEY = "modelscope_cookie";
-const AT_KEY = "modelscope_auth_token";
+// ---- 三端兼容层 ----
+var _store = {
+  read: function (k) {
+    try {
+      if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.read(k);
+    } catch (e) {}
+    try {
+      if (typeof $prefs !== "undefined" && $prefs) return $prefs.valueForKey(k);
+    } catch (e) {}
+    return null;
+  },
+  write: function (v, k) {
+    try {
+      if (typeof $persistentStore !== "undefined" && $persistentStore) return $persistentStore.write(v, k);
+    } catch (e) {}
+    try {
+      if (typeof $prefs !== "undefined" && $prefs) return $prefs.setValueForKey(v, k);
+    } catch (e) {}
+  }
+};
+function _notify(title, subtitle, message) {
+  try {
+    if (typeof $notification !== "undefined" && $notification) $notification.post(title, subtitle, message);
+  } catch (e) {}
+}
+
+var CK_KEY = "modelscope_cookie";
+var AT_KEY = "modelscope_auth_token";
 
 (function main() {
-  const headers = ($request && $request.headers) || {};
-  let saved = false;
+  var headers = ($request && $request.headers) || {};
+  var saved = false;
 
-  const cookie = headers["Cookie"] || headers["cookie"];
-  if (cookie && $persistentStore.read(CK_KEY) !== cookie) {
-    $persistentStore.write(cookie, CK_KEY);
+  var cookie = headers["Cookie"] || headers["cookie"];
+  if (cookie && _store.read(CK_KEY) !== cookie) {
+    _store.write(cookie, CK_KEY);
     saved = true;
   }
 
-  const auth = headers["Authorization"] || headers["authorization"] || "";
+  var auth = headers["Authorization"] || headers["authorization"] || "";
   if (auth.indexOf("Bearer ") === 0) {
-    const at = auth.slice(7);
-    if (at && $persistentStore.read(AT_KEY) !== at) {
-      $persistentStore.write(at, AT_KEY);
+    var at = auth.slice(7);
+    if (at && _store.read(AT_KEY) !== at) {
+      _store.write(at, AT_KEY);
       saved = true;
     }
   }
 
   if (saved) {
-    $notification.post("魔搭登录态已保存", "", "");
+    _notify("魔搭登录态已保存", "", "");
   }
-  $done();
+  // 必须显式把原请求头传回去，否则 Loon / QX 会丢请求头
+  $done({ headers: headers });
 })();
