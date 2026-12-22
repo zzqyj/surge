@@ -24,7 +24,7 @@ function http(method, path, token, body, cb) {
     "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
   };
   if (token) headers["Authorization"] = "Bearer " + token;
-  const opt = { url: API + path, headers: headers, timeout: 25 };
+  const opt = { url: API + path, headers: headers, timeout: 60 };
   if (body) opt.body = JSON.stringify(body);
   const fn = method === "POST" ? $httpClient.post : $httpClient.get;
   fn(opt, function (error, response, data) {

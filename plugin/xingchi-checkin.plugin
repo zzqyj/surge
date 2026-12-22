@@ -3,7 +3,7 @@
 #!system=ios
 
 [Script]
-cron "0 0 * * *" script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-checkin.js, timeout=30, tag=星驰每日签到
+cron "0 0 * * *" script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-checkin.js, timeout=120, tag=星驰每日签到
 http-response ^https://(api\.)?xingchiapi\.com/api/v1/.* script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-token-capture.js, requires-body=true, timeout=10, tag=星驰 token 自动保存
 
 [MITM]
