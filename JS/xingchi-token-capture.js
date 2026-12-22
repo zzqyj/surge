@@ -1,12 +1,14 @@
-// 星驰 token 自动保存 · Surge 响应脚本 v2
+// 星驰 token 自动保存 · Loon/Surge 响应脚本 v2.1
 // 改动：不再只盯登录接口，星驰的任何 API 响应/请求都会过一遍，
-// 只要里面出现 rt_ 开头的 refresh_token 或请求头里的 access_token，就存进 Surge。
+// 只要里面出现 rt_ 开头的 refresh_token 或请求头里的 access_token，就存进 Loon/Surge。
 // 适用场景：你本来就已经登录了星驰，登录接口不会再被调用，旧版就抓不到 token。
-// 需要对 xingchiapi.com 和 api.xingchiapi.com 开 MITM（模块里已写好）。
+// 需要对 xingchiapi.com 和 api.xingchiapi.com 开 MITM（模块/插件里已写好）。
+// v2.1 修复：Loon 下 $done() 不带 body 会丢响应体导致登录失败，必须显式 $done({body}) 把原 body 传回去。
 
 (function () {
   const RT_KEY = "xingchi_refresh_token";
   const AT_KEY = "xingchi_access_token";
+  const body = ($response && $response.body) || "";
 
   // 递归找 JSON 里所有 rt_ 开头的字符串
   function findRt(obj) {
@@ -22,7 +24,7 @@
 
   // 1. 响应体里找 refresh_token（登录、刷新接口的返回里有）
   try {
-    const j = JSON.parse($response.body || "");
+    const j = JSON.parse(body);
     const rt = findRt(j);
     if (rt) {
       const old = $persistentStore.read(RT_KEY);
@@ -50,5 +52,6 @@
     }
   } catch (e) {}
 
-  $done();
+  // 必须显式把原 body 传回去，否则 Loon 会丢响应体，登录拿不到返回就失败
+  $done({body: body});
 })();
