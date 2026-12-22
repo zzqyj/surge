@@ -1,15 +1,12 @@
 #!name=每日签到合集
-#!desc=星驰 0:00 签到领 300 额度 + 魔搭 00:05 登录领魔粒 + 中国移动 08:00 签到。三个签到合在一个模块里，token/cookie/凭证自动抓取保存。
+#!desc=星驰 0:00 签到领 300 额度 + 魔搭 00:05 登录领魔粒。两个签到合在一个模块里，token/cookie 自动抓取保存。
 #!system=ios
 
 [MITM]
-hostname = %APPEND% api.xingchiapi.com, xingchiapi.com, modelscope.cn, www.modelscope.cn, wx.10086.cn, client.app.coc.10086.cn
+hostname = %APPEND% api.xingchiapi.com, xingchiapi.com, modelscope.cn, www.modelscope.cn
 
 [Script]
 星驰每日签到 = type=cron, cronexp="0 0 * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-checkin.js
 魔搭每日登录 = type=cron, cronexp="5 0 * * *", wake-system=1, timeout=30, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js
-中国移动签到 = type=cron, cronexp="0 8 * * *", wake-system=1, timeout=120, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/cmcc-checkin.js
 星驰 token 自动保存 = type=http-response, pattern=^https://(api\.)?xingchiapi\.com/api/v1/.*, requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-token-capture.js
 魔搭登录态抓取 = type=http-request, pattern=^https://(www\.)?modelscope\.cn/, requires-body=0, timeout=10, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js
-中国移动签到凭证抓取 = type=http-request, pattern=^https://wx\.10086\.cn/qwhdsso/appTokenLogin, requires-body=1, timeout=10, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/cmcc-token-capture.js
-中国移动会话模板抓取 = type=http-request, pattern=^https://client\.app\.coc\.10086\.cn/biz-orange/LN/uamonekeylogin/autoLogin, requires-body=1, timeout=10, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/cmcc-token-capture.js
