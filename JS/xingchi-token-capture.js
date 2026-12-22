@@ -1,4 +1,4 @@
-// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.3
+// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.5
 // 改动：不再只盯登录接口，星驰的任何 API 响应/请求都会过一遍，
 // 只要里面出现 rt_ 开头的 refresh_token 或请求头里的 access_token，就存下来。
 // 适用场景：你本来就已经登录了星驰，登录接口不会再被调用，旧版就抓不到 token。
@@ -7,6 +7,8 @@
 // v2.2 修复：存储改成三端兼容写法（$persistentStore 优先，$prefs 兜底），QX 下也能存住 token。
 // v2.3 修复：QX 通知用 $notify，不是 $notification.post。之前 QX 下抓到 token 也不弹通知，
 //   看起来像没抓到。平台判断用社区标准：isQX = typeof $task !== "undefined"。
+// v2.4 改动：抓取成功不再弹通知（静默保存），和魔搭抓取保持一致。
+// v2.5 改动：第一次抓取成功弹一次通知，之后静默（用 notified 标记控制）。
 
 // ---- 三端兼容层 (Surge / Loon / QX) ----
 var isQX = typeof $task !== "undefined";
@@ -35,6 +37,7 @@ function _notify(title, subtitle, message) {
 (function () {
   var RT_KEY = "xingchi_refresh_token";
   var AT_KEY = "xingchi_access_token";
+  var NOTIFIED_KEY = "xingchi_capture_notified";
   var body = ($response && $response.body) || "";
 
   // 递归找 JSON 里所有 rt_ 开头的字符串
@@ -57,7 +60,10 @@ function _notify(title, subtitle, message) {
       var old = _store.read(RT_KEY);
       if (old !== rt) {
         _store.write(rt, RT_KEY);
-        _notify("星驰 token 已保存", "", "以后每天 0 点自动签到，不用再手动取 token 了");
+        if (_store.read(NOTIFIED_KEY) !== "1") {
+          _notify("星驰 token 已保存", "", "以后每天 0 点自动签到，不用再手动取 token 了");
+          _store.write("1", NOTIFIED_KEY);
+        }
       }
     }
   } catch (e) {}
@@ -70,10 +76,9 @@ function _notify(title, subtitle, message) {
       var at = auth.slice(7);
       if (at && _store.read(AT_KEY) !== at) {
         _store.write(at, AT_KEY);
-        // 只抓到临时 access_token、还没拿到长期 refresh_token 时也通知一声，
-        // 这样你能确认脚本在工作；重新登录一次就能拿到长期 token
-        if (!_store.read(RT_KEY)) {
+        if (!_store.read(RT_KEY) && _store.read(NOTIFIED_KEY) !== "1") {
           _notify("星驰 token 已保存", "已抓到临时 access_token", "可先签到一次；重新登录一次星驰可拿到长期 refresh_token");
+          _store.write("1", NOTIFIED_KEY);
         }
       }
     }

@@ -1,10 +1,12 @@
-// 魔搭 ModelScope 登录态抓取 · Surge / Loon / QX 三端通用 v2.1
+// 魔搭 ModelScope 登录态抓取 · Surge / Loon / QX 三端通用 v2.3
 // 在 Safari 里打开 modelscope.cn（已登录状态）时，自动把登录凭据保存下来，
 // 供 modelscope-daily-login.js 每天定时访问领魔粒使用。
 // 魔搭网页登录后，请求里一般带 Cookie；部分接口请求带 Authorization: Bearer 令牌，
 // 两者都抓，哪个有存哪个。只保存凭据，不读取密码；凭据失效时重新打开一次网页即可自动更新。
 // v2.0 修复：请求头脚本必须显式 $done({headers}) 把原请求头传回去。
 // v2.1 修复：QX 通知用 $notify，不是 $notification.post。平台判断用社区标准：isQX = typeof $task !== "undefined"。
+// v2.2 改动：抓取成功不再弹通知（静默保存）。之前 cookie 一变就弹一次，打开网页就刷屏。
+// v2.3 改动：第一次抓取成功弹一次通知，之后静默（用 notified 标记控制）。
 // Surge 下光秃秃的 $done() 能透传，但 Loon / QX 下会丢请求头，导致抓不到还可能断请求。
 
 // ---- 三端兼容层 ----
@@ -24,6 +26,7 @@ var _store = {
     } catch (e) {}
   }
 };
+
 function _notify(title, subtitle, message) {
   try {
     if (isQX && typeof $notify !== "undefined") { $notify(title, subtitle, message); return; }
@@ -33,12 +36,13 @@ function _notify(title, subtitle, message) {
 
 var CK_KEY = "modelscope_cookie";
 var AT_KEY = "modelscope_auth_token";
+var NOTIFIED_KEY = "modelscope_capture_notified";
 
 (function main() {
   var headers = ($request && $request.headers) || {};
-  var saved = false;
 
   var cookie = headers["Cookie"] || headers["cookie"];
+  var saved = false;
   if (cookie && _store.read(CK_KEY) !== cookie) {
     _store.write(cookie, CK_KEY);
     saved = true;
@@ -53,8 +57,10 @@ var AT_KEY = "modelscope_auth_token";
     }
   }
 
-  if (saved) {
+  // v2.3：第一次抓取成功弹一次通知，之后静默
+  if (saved && _store.read(NOTIFIED_KEY) !== "1") {
     _notify("魔搭登录态已保存", "", "");
+    _store.write("1", NOTIFIED_KEY);
   }
   // 必须显式把原请求头传回去，否则 Loon / QX 会丢请求头
   $done({ headers: headers });
