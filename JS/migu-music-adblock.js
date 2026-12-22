@@ -1,4 +1,4 @@
-// 咪咕音乐 iOS App · 去开屏广告 · Surge / Loon / QX 三端通用 v3.1
+// 咪咕音乐 iOS App · 去开屏广告 · Surge / Loon / QX 三端通用 v3.2
 // 拦截咪咕音乐的开屏/营销接口响应，把广告开关关掉、把广告位清空：
 //  - /rule/engine/api/no-open-advert/   开屏广告总开关 → data.noAdvert = true
 //  - key=launch_ad_pop                 启动广告弹窗 → data = "0"
@@ -14,6 +14,8 @@
 // v3 改动：按 Env 标准写法补平台判断（isLoon / isQX / isSurge），
 //   响应体读取加了 $response 为空的保护；$done 出口统一走 done()，三端行为一致。
 // v3.1 修复：done() 写成了调自己（死循环），改成 $done({body})。
+// v3.2 修复：Loon 下 OPTIONS 预检请求会被脚本卡住（实测 35.97s 超时），
+//   GET 正常（519ms）。脚本开头直接跳过 OPTIONS 请求，不做任何改写。
 
 // ---- 平台判断（QxScript / Sub-Store 社区标准写法） ----
 // 本脚本是纯响应重写，不发请求、不存数据、不弹通知；
@@ -25,6 +27,14 @@ function done(body) { $done({ body: body }); }
 (function main() {
   var body = (typeof $response !== "undefined" && $response && $response.body) ? $response.body : "";
   var url = (typeof $request !== "undefined" && $request && $request.url) ? $request.url : "";
+
+  // v3.2：OPTIONS 是 CORS 预检请求，响应体为空。Loon 的脚本引擎在这种
+  // 空响应上会卡住（实测 35.97s），直接放行，不做任何处理。
+  var method = (typeof $request !== "undefined" && $request && $request.method) ? $request.method : "";
+  if (method === "OPTIONS") {
+    done(body);
+    return;
+  }
 
   var obj;
   try {
