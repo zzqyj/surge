@@ -1,0 +1,12 @@
+#!name=中国移动云盘去开屏
+#!desc=仅去除中国移动云盘开屏广告 (jzts.cmpassport.com/personalized/getPushContent)，不处理应用内弹窗。
+#!author=Muse
+#!icon=https://raw.githubusercontent.com/luestr/IconResource/main/App_icon/120px/mobileClouds.png
+#!version=1.0.0
+#!date=2026-12-24
+
+[Script]
+http-response ^https:\/\/jzts\.cmpassport\.com\/personalized\/getPushContent script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/cmcc-yunpan-splash.js, requires-body=true, timeout=10, tag=云盘去开屏
+
+[MITM]
+hostname = %APPEND% jzts.cmpassport.com
