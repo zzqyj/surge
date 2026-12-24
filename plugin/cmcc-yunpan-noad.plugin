@@ -1,0 +1,13 @@
+#!name=中国移动云盘去弹窗
+#!desc=拦截中国移动云盘的 GMP 弹窗系统：把弹窗规则接口返回改为空列表，应用内活动弹窗不再弹出；同时拦截 GMP 弹窗图片。注意：开屏广告素材是提前缓存的，本次抓包里没有出现它的联网请求，开屏本身需另抓一次冷启动才能定位。
+#!author=Muse
+#!homepage=https://github.com/zzqyj/surge
+
+[Rule]
+URL-REGEX,"dc.cmicapm.com:7080/gmp/public",REJECT
+
+[Script]
+http-response ^https://dc\.cmicapm\.com:7080/gmp/openapi/v3/rule_engine/get_popup_rule_list requires-body=true, tag=云盘GMP弹窗, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/cmcc-yunpan-noad.js
+
+[MITM]
+hostname = dc.cmicapm.com
