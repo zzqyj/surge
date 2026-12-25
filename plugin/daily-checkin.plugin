@@ -1,7 +1,7 @@
 #!name=每日签到合集
 #!desc=星驰 0:00 签到领 300 额度 + 魔搭 00:05 登录领魔粒。两个签到合在一个插件里，token/cookie 自动抓取保存。每个脚本都可以在插件设置里单独开关。
 #!system=ios
-#!icon=https://raw.githubusercontent.com/Koolson/Qure/master/IconSet/Color/Daily.png
+#!icon=https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/2705.png
 
 [Argument]
 xingchi_checkin = switch,true,type=boolean,tag=星驰每日签到,desc=每天 0:00 自动签到领 300 额度
