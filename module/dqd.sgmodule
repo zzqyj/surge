@@ -1,5 +1,6 @@
 #!name=懂球帝去广告
 #!desc=local
+#!icon=https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/31/da/7b/31da7b4d-281f-04f9-2116-711fcb99647c/AppIcon-0-0-1x_U007ephone-0-1-0-85-220.png/120x120bb.jpg
 
 [Map Local]
 ^https:\/\/ap\.dongdianqiu\.com\/plat\/v4 data-type=text data="{}" status-code=200
