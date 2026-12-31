@@ -1,4 +1,4 @@
-// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.8
+// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.9
 // 改动：触发范围从 /api/v1/ 扩大到整个 xingchiapi.com（插件/模块里的匹配规则也同步改了），
 // 进主页、刷新页面、调任何接口都会过一遍，不用再重新登录才抓得到。
 // 只要响应里出现 rt_ 开头的 refresh_token、响应里有 access_token 字段、
@@ -17,6 +17,10 @@
 //   这样 token 失效后重新登录（新 token）一定会弹，同一个 token 重复抓不弹。
 // v2.8 改动：触发范围扩大到整个域名（进主页/刷新就抓）；响应体里除了找 rt_，
 //   也找 access_token 字段（刷新接口的返回里两个 token 都有），两个都存下来。
+// v2.9 改动：每次进站（打开主页/仪表盘等非接口页面）主动调一次 /auth/refresh 换新 token
+//   覆盖旧的，半小时内只刷一次，静默不弹通知；刷新接口的返回也不弹通知（只登录拿到的
+//   新 token 才弹）。注意：存着的 refresh_token 现在是过期的，主动刷新也会失败，
+//   必须先重新登录一次拿到新的 refresh_token，之后进站就会自动保持新鲜。
 
 // ---- 三端兼容层 (Surge / Loon / QX) ----
 var isQX = typeof $task !== "undefined";
@@ -46,7 +50,49 @@ function _notify(title, subtitle, message) {
   var RT_KEY = "xingchi_refresh_token";
   var AT_KEY = "xingchi_access_token";
   var NOTIFIED_KEY = "xingchi_capture_notified"; // 存的是上次通知过的 token 值
+  var LAST_REFRESH_KEY = "xingchi_last_proactive_refresh"; // 上次进站主动刷新的时间戳（毫秒）
+  var REFRESH_INTERVAL = 30 * 60 * 1000; // 进站主动刷新最多半小时一次
+  var isLoon = typeof $loon !== "undefined";
+  var url = ($request && $request.url) || "";
   var body = ($response && $response.body) || "";
+
+  // 主动调 /auth/refresh 换 token：成功把新 RT/AT 存下来覆盖旧的；失败清掉时间戳，下次进站再试
+  function proactiveRefresh(rt) {
+    var refreshUrl = "https://api.xingchiapi.com/api/v1/auth/refresh";
+    var payload = JSON.stringify({ refresh_token: rt });
+    var headers = {
+      "Content-Type": "application/json",
+      "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
+    };
+    function onResult(data) {
+      try {
+        var j = typeof data === "string" ? JSON.parse(data) : data;
+        var d = j && j.data;
+        if (d && d.access_token) {
+          if (d.refresh_token) _store.write(d.refresh_token, RT_KEY);
+          _store.write(d.access_token, AT_KEY);
+        } else {
+          _store.write("", LAST_REFRESH_KEY);
+        }
+      } catch (e) {
+        _store.write("", LAST_REFRESH_KEY);
+      }
+    }
+    if (isQX) {
+      $task.fetch({ url: refreshUrl, method: "POST", headers: headers, body: payload }).then(function (resp) {
+        onResult(resp.body);
+      }, function () {
+        _store.write("", LAST_REFRESH_KEY);
+      });
+    } else if (typeof $httpClient !== "undefined" && $httpClient) {
+      // timeout 单位：Surge 是秒，Loon 是毫秒，换 token 慢，给 120
+      var timeout = isLoon ? 120000 : 120;
+      $httpClient.post({ url: refreshUrl, headers: headers, body: payload, timeout: timeout }, function (err, resp, data) {
+        if (err) { _store.write("", LAST_REFRESH_KEY); return; }
+        onResult(data);
+      });
+    }
+  }
 
   // 递归找 JSON 里所有 rt_ 开头的字符串
   function findRt(obj) {
@@ -80,7 +126,9 @@ function _notify(title, subtitle, message) {
       var old = _store.read(RT_KEY);
       if (old !== rt) {
         _store.write(rt, RT_KEY);
-        if (_store.read(NOTIFIED_KEY) !== rt) {
+        // 刷新接口的返回不弹通知（进站主动刷新、签到换 token 都会走这里，弹了就刷屏）；
+        // 只有登录拿到的新 token 才弹一次确认
+        if (url.indexOf("/auth/refresh") === -1 && _store.read(NOTIFIED_KEY) !== rt) {
           _notify("星驰 token 已保存", "", "以后每天 0 点自动签到，不用再手动取 token 了");
           _store.write(rt, NOTIFIED_KEY);
         }
@@ -106,6 +154,21 @@ function _notify(title, subtitle, message) {
           _store.write(at, NOTIFIED_KEY);
         }
       }
+    }
+  } catch (e) {}
+
+  // 3. 进站时主动刷新 token（v2.9）：打开主页/仪表盘等非接口页面时，用存着的
+  // refresh_token 调一次 /auth/refresh，换到的新 token 覆盖旧的。半小时内只刷一次，
+  // 失败静默（不弹通知，下次进站再试）。不等待结果，直接放行本次响应。
+  try {
+    var isPageLoad = url.indexOf("xingchiapi.com/") !== -1
+      && url.indexOf("api.xingchiapi.com") === -1
+      && url.indexOf("/api/") === -1;
+    var storedRt = _store.read(RT_KEY);
+    var lastRefresh = parseInt(_store.read(LAST_REFRESH_KEY) || "0", 10) || 0;
+    if (isPageLoad && storedRt && Date.now() - lastRefresh >= REFRESH_INTERVAL) {
+      _store.write(String(Date.now()), LAST_REFRESH_KEY);
+      proactiveRefresh(storedRt);
     }
   } catch (e) {}
 
