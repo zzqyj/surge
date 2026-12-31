@@ -12,6 +12,8 @@
 // 2. QX 通知用 $notify，不是 $notification.post。之前 QX 下通知静默失败。
 // 3. 平台判断用社区标准：isLoon = typeof $loon !== "undefined"；
 //    isQX = typeof $task !== "undefined"；isSurge = 有 $httpClient 且不是 Loon。
+// v4.1 修复：refresh_token 失效时不再直接失败，改用抓到的 access_token 先签到一次。
+//   场景：旧 refresh_token 已过期，但进主页时抓到了新的 access_token，之前是直接报失败。
 
 // ===== 首次设置：把从浏览器 localStorage 里取到的 refresh_token 填在这里（rt_ 开头） =====
 // 第一次运行成功后，脚本会自动把轮换后的新 token 存进去，之后就不用再填了。
@@ -138,6 +140,16 @@ function doCheckin(accessToken) {
 
   // 1. 用 refresh_token 换 access_token（token 每次都会轮换，换到新的要存回去）
   // 星驰换 token 接口慢且不稳，失败自动重试 3 次（每次间隔 3 秒）
+  // refresh_token 失效时，用进主页/刷新时抓到的 access_token 先顶一次
+  function tryAccessTokenFallback(reason) {
+    var at = _store.read(AT_KEY);
+    if (at) {
+      notify("星驰签到", "refresh_token 已失效，改用抓到的 access_token 签到", "");
+      return doCheckin(at);
+    }
+    return fail(reason + "，且没有可用的 access_token，请打开星驰主页重新抓取一次。");
+  }
+
   var attempt = 0;
   function tryRefresh() {
     attempt++;
@@ -147,11 +159,11 @@ function doCheckin(accessToken) {
           setTimeout(tryRefresh, 3000);
           return;
         }
-        return fail("换 token 请求失败（已重试 3 次）：" + err);
+        return tryAccessTokenFallback("换 token 请求失败（已重试 3 次）：" + err);
       }
       var data = j && j.data;
       if (!data || !data.access_token) {
-        return fail("换 token 失败，refresh_token 可能已过期，请重新登录星驰一次。返回：" + JSON.stringify(j).slice(0, 200));
+        return tryAccessTokenFallback("换 token 失败，refresh_token 可能已过期。返回：" + JSON.stringify(j).slice(0, 200));
       }
       if (data.refresh_token) _store.write(data.refresh_token, RT_KEY);
       if (data.access_token) _store.write(data.access_token, AT_KEY);

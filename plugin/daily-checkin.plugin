@@ -12,7 +12,7 @@ modelscope_capture = switch,true,type=boolean,tag=魔搭登录态抓取,desc=打
 [Script]
 cron "0 0 * * *" then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-checkin.js") with enable=${xingchi_checkin}, timeout=120, tag="星驰每日签到"
 cron "5 0 * * *" then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js") with enable=${modelscope_login}, timeout=30, tag="魔搭每日登录"
-response if ${url} ~= /^https:\/\/(api\.)?xingchiapi\.com\// then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-token-capture.js") with enable=${xingchi_capture}, requires_body=true, timeout=10, tag="星驰 token 自动保存"
+response if ${url} ~= /^https:\/\/(api\.)?xingchiapi\.com\/.*/ then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-token-capture.js") with enable=${xingchi_capture}, requires_body=true, timeout=10, tag="星驰 token 自动保存"
 request if ${url} ~= /^https:\/\/(www\.)?modelscope\.cn\// then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js") with enable=${modelscope_capture}, timeout=10, tag="魔搭登录态抓取"
 
 [MITM]
