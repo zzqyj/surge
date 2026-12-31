@@ -1,8 +1,6 @@
-// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.8
-// 改动：触发范围从 /api/v1/ 扩大到整个 xingchiapi.com（插件/模块里的匹配规则也同步改了），
-// 进主页、刷新页面、调任何接口都会过一遍，不用再重新登录才抓得到。
-// 只要响应里出现 rt_ 开头的 refresh_token、响应里有 access_token 字段、
-// 或请求头里带 access_token，就存下来。
+// 星驰 token 自动保存 · Surge / Loon / QX 三端通用 v2.7
+// 改动：不再只盯登录接口，星驰的任何 API 响应/请求都会过一遍，
+// 只要里面出现 rt_ 开头的 refresh_token 或请求头里的 access_token，就存下来。
 // 适用场景：你本来就已经登录了星驰，登录接口不会再被调用，旧版就抓不到 token。
 // 需要对 xingchiapi.com 和 api.xingchiapi.com 开 MITM（模块/插件里已写好）。
 // v2.1 修复：Loon 下 $done() 不带 body 会丢响应体导致登录失败，必须显式 $done({body}) 把原 body 传回去。
@@ -15,8 +13,6 @@
 //   这样 token 失效后重新登录会再弹一次确认，平时不刷屏。
 // v2.7 改动：失效重抓必须通知。改成按值判断：抓到的 token 跟上次通知过的不一样就弹。
 //   这样 token 失效后重新登录（新 token）一定会弹，同一个 token 重复抓不弹。
-// v2.8 改动：触发范围扩大到整个域名（进主页/刷新就抓）；响应体里除了找 rt_，
-//   也找 access_token 字段（刷新接口的返回里两个 token 都有），两个都存下来。
 
 // ---- 三端兼容层 (Surge / Loon / QX) ----
 var isQX = typeof $task !== "undefined";
@@ -60,19 +56,7 @@ function _notify(title, subtitle, message) {
     return null;
   }
 
-  // 递归找 JSON 里 key 为 access_token 的字符串值（刷新接口返回里有）
-  function findAt(obj) {
-    if (obj && typeof obj === "object") {
-      for (var k in obj) {
-        if (k === "access_token" && typeof obj[k] === "string" && obj[k]) return obj[k];
-        var v = findAt(obj[k]);
-        if (v) return v;
-      }
-    }
-    return null;
-  }
-
-  // 1. 响应体里找 refresh_token（登录、刷新接口的返回里有）和 access_token
+  // 1. 响应体里找 refresh_token（登录、刷新接口的返回里有）
   try {
     var j = JSON.parse(body);
     var rt = findRt(j);
@@ -85,11 +69,6 @@ function _notify(title, subtitle, message) {
           _store.write(rt, NOTIFIED_KEY);
         }
       }
-    }
-    // 刷新接口的返回里 access_token 也在 body 里，顺手存下来（静默，不弹通知）
-    var atBody = findAt(j);
-    if (atBody && _store.read(AT_KEY) !== atBody) {
-      _store.write(atBody, AT_KEY);
     }
   } catch (e) {}
 
