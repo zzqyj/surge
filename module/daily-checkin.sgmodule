@@ -1,19 +1,12 @@
-#!name=魔搭每日签到
-
-#!desc=魔搭 00:05 登录领魔粒。token/cookie 自动抓取保存。
-
+#!name=每日签到合集
+#!desc=星驰 0:00 签到领 300 额度 + 魔搭 00:05 登录领魔粒。两个签到合在一个模块里，token/cookie 自动抓取保存。
 #!system=ios
 
-
 [MITM]
-
-hostname = %APPEND% modelscope.cn, www.modelscope.cn
-
+hostname = %APPEND% api.xingchiapi.com, xingchiapi.com, modelscope.cn, www.modelscope.cn
 
 [Script]
-
-魔搭每日登录 = type=cron, cronexp="5 0 * * *", wake-system=1, timeout=30, 
-script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js
-
-魔搭登录态抓取 = type=http-request, pattern=^https://(www\.)?modelscope\.cn/, requires-body=0, timeout=10, 
-script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js
+星驰每日签到 = type=cron, cronexp="0 0 * * *", wake-system=true, timeout=120, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-checkin.js
+魔搭每日登录 = type=cron, cronexp="5 0 * * *", wake-system=1, timeout=30, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js
+星驰 token 自动保存 = type=http-response, pattern=^https://(api\.)?xingchiapi\.com/, requires-body=true, timeout=10, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-token-capture.js
+魔搭登录态抓取 = type=http-request, pattern=^https://(www\.)?modelscope\.cn/, requires-body=0, timeout=10, script-path=https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js

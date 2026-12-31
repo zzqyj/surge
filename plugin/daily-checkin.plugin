@@ -1,28 +1,19 @@
-#!name=魔搭每日签到
-
-#!desc=魔搭 00:05 登录领魔粒。token/cookie 自动抓取保存。
-
+#!name=每日签到合集
+#!desc=星驰 0:00 签到领 300 额度 + 魔搭 00:05 登录领魔粒。两个签到合在一个插件里，token/cookie 自动抓取保存。每个脚本都可以在插件设置里单独开关。
 #!system=ios
-
 #!icon=https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/72x72/2705.png
 
-
 [Argument]
-
+xingchi_checkin = switch,true,type=boolean,tag=星驰每日签到,desc=每天 0:00 自动签到领 300 额度
+xingchi_capture = switch,true,type=boolean,tag=星驰 token 自动保存,desc=打开星驰时自动抓取并保存 token
 modelscope_login = switch,true,type=boolean,tag=魔搭每日登录,desc=每天 00:05 自动登录领魔粒
-
 modelscope_capture = switch,true,type=boolean,tag=魔搭登录态抓取,desc=打开魔搭网站时自动抓取并保存登录态
 
-
 [Script]
-
-cron "5 0 * * *" then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js") with enable=${modelscope_login}, timeout=30, 
-tag="魔搭每日登录"
-
-request if ${url} ~= /^https:\/\/(www\.)?modelscope\.cn\// then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js") 
-with enable=${modelscope_capture}, timeout=10, tag="魔搭登录态抓取"
-
+cron "0 0 * * *" then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-checkin.js") with enable=${xingchi_checkin}, timeout=120, tag="星驰每日签到"
+cron "5 0 * * *" then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-daily-login.js") with enable=${modelscope_login}, timeout=30, tag="魔搭每日登录"
+response if ${url} ~= /^https:\/\/(api\.)?xingchiapi\.com\// then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/xingchi-token-capture.js") with enable=${xingchi_capture}, requires_body=true, timeout=10, tag="星驰 token 自动保存"
+request if ${url} ~= /^https:\/\/(www\.)?modelscope\.cn\// then script("https://raw.githubusercontent.com/zzqyj/surge/master/JS/modelscope-cookie-capture.js") with enable=${modelscope_capture}, timeout=10, tag="魔搭登录态抓取"
 
 [MITM]
-
-hostname = modelscope.cn, www.modelscope.cn
+hostname = api.xingchiapi.com, xingchiapi.com, modelscope.cn, www.modelscope.cn
